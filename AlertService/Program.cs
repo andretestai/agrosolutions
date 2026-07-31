@@ -1,4 +1,6 @@
+using AlertService.DTOs;
 using AlertService.Services;
+using MassTransit;
 using Prometheus;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -8,7 +10,24 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddSingleton<AlertService.Services.AlertService>();
-builder.Services.AddHostedService<RabbitMqConsumerService>();
+builder.Services.AddMassTransit(bus =>
+{
+    bus.AddConsumer<SensorDataEventConsumer>();
+
+    bus.UsingRabbitMq((context, cfg) =>
+    {
+        cfg.Host("rabbitmq", "/", h =>
+        {
+            h.Username("guest");
+            h.Password("guest");
+        });
+
+        cfg.ReceiveEndpoint("sensor.data", e =>
+        {
+            e.ConfigureConsumer<SensorDataEventConsumer>(context);
+        });
+    });
+});
 
 var app = builder.Build();
 
